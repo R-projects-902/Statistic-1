@@ -1,0 +1,531 @@
+---
+output:
+  word_document:
+    toc: true
+    df_print: paged
+    reference_docx: "Шаблон.docx"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(pander)
+```
+
+\newpage
+
+# Цель, проблема и задачи исследования
+
+**Цель работы:** на основе анализа известных статистических данных дать
+обоснованную рекомендацию о выборе стратегии уменьшения негативного
+влияния.
+
+**Проблема:** выбор рациональной стратеги поведения в связи с ужесточением экологического контроля и внедрением систем мониторинга воздуха вблизи предприятия.
+
+Для достижения поставленной цели необходимо выполнить следующие **задачи:**
+
+1. Загрузить данные варианта.
+2. Оценить совокупные затраты на реализацию первой стратегии (установка
+очистных сооружений).
+3. Очистить данные от выбросов (использовать односторонний критерий
+Граббса).
+4. Оценить степень близости распределений концентраций выбросов к
+известным теоритическим законам распределения (Нормальный, Гамма,
+Экспоненциальный, Вейбулла).
+5. Построить графики с отображением эмпирических и теоретических
+распределений и плотностей распределений для сравниваемых законов
+6. Построить гистограммы распределений
+7. В случае невозможности отнесения распределения к известным видам —
+сформировать эмпирическую функцию распределения
+8. Оценить вероятность суточного штрафа каждого вида вредных веществ, при
+постоянном гипотетическом условии наиболее неблагоприятного ветра.
+9. Рассчитать совокупный штраф при данном условии
+10. Отсеять такие вещества, для которых совокупный штраф заведомо
+меньше капитальных затрат
+11. Для оставшихся веществ — составить формулу полной вероятности
+получения штрафа при условии разной интенсивности разных направлений
+ветров
+12. Рассчитать совокупный штраф по полной вероятности
+13. Сопоставить капитальные затраты и совокупный вероятностный
+штраф.
+14. Сделать вывод о стратегии по каждому типу вредных веществ.
+
+\newpage
+
+# Ход выполнения работы
+
+## Загрузка данных
+
+Из файла "Вариант38_Б23-902_Чоудхури.xlsx" были загружены данные. 
+
+```{r загрузка варианта}
+library(openxlsx)
+setwd("C:/Users/rifa1/Documents/Статистические исследования/Лабораторная 2")
+emissions_data <- read.xlsx("Вариант38_Б23-902_Чоудхури.xlsx", sheet = 1)
+fine_and_cost <- read.xlsx("Вариант38_Б23-902_Чоудхури.xlsx", sheet = 2)
+wind_rose <- read.xlsx("Вариант38_Б23-902_Чоудхури.xlsx", sheet = 3)
+```
+
+## Оценка совокупных затрат на реализацию первой стратегии
+
+Были оценены совокупные затраты на реализацию первой стратегии (установка 
+очистных сооружений) за 5-летний период. Затраты включают единовременные 
+капитальные вложения на установку систем и ежегодные расходы на обслуживание. Общая сумма измерялась в тыс. рублей."
+
+```{r затраты на установку очистных сооружений}
+
+all_costs <- sum(fine_and_cost["Стоимость.системы,.тыс.руб."]) + sum(fine_and_cost["Стоимость.обслуживания,.тыс.руб."]) * 5
+print(all_costs)
+```
+
+## Очистка данных от выбросов
+
+Были удалены выбросы с использованием одностороннего критерия Граббса. Удалённые данные были сохранены в таблицу founded_outliars (см. Таблица 1).
+
+```{r Функции нахождения и удаления выбросов}
+library(outliers)
+
+add_outlier <- function(founded_outliar, df, column_name, possibility){
+  flag = TRUE
+  df_copy <- data.frame(df)
+  df_copy$original_index <- 1:nrow(df_copy)
+  while (flag){
+    result <- grubbs.test(df_copy[[column_name]], type = 10)
+    if (result$p.value < possibility){
+      max_index <- which.max(df_copy[[column_name]])
+      original_max_index <- df_copy$original_index[max_index]
+      new_row <- data.frame(Номер_строки = original_max_index,
+                            Причина = paste("Экстремальное значение в столбце:", column_name),
+                            stringsAsFactors = FALSE)
+      founded_outliar <- rbind(founded_outliar, new_row)
+      df_copy <- df_copy[-max_index, ]
+    }
+    else{ 
+      flag = FALSE
+    }
+  }
+  return(founded_outliar)
+}
+
+delete_outliars <- function(df, column_name, possibility){
+  flag = TRUE
+  while (flag){
+    result <- grubbs.test(df[[column_name]], type = 10)
+    if (result$p.value < possibility){
+      max_index <- which.max(df[[column_name]])
+      df <- df[-max_index, ]
+    }
+    else flag = FALSE
+  }
+  return(df)
+}
+
+```
+
+```{r Реализация функций}
+emission_columns <- names(emissions_data[-1])
+founded_outliars <- data.frame()
+for (column_name in names(emissions_data[-1])){
+  founded_outliars <- add_outlier(founded_outliars, emissions_data, column_name, 0.05)
+}
+emissions_data_clear <- data.frame(emissions_data)
+for (column_name in emission_columns){
+  emissions_data_clear <- delete_outliars(emissions_data_clear, column_name, 0.05)
+}
+
+pander(length(unique(founded_outliars$Номер_строки)))
+pander(founded_outliars)
+
+```
+*Таблица 1 Выявленные выбросы*
+
+## Оценка степени близости распределений концентраций выбросов к известным теоритическим законам распределения 
+
+Для каждого вида выбросов была проведена проверка соответствия распределения выборочных данных одному из четырёх известных  теоритических законов распределения (Нормальный, Гамма, Экспоненциальный, Вейбулла).
+
+Для этого использовался критерий согласия Колмогорова–Смирнова (ks.test()).
+Для каждого распределения вычислялось значение p-value. Чем оно выше, тем лучше рассматриваемое распределение описывает эмпирические данные.
+
+В качестве «наилучшего» закона для каждого показателя принимался тот, у которого значение p-value оказалось максимальным. Результаты сведены в таблицу distribution_law (см. Таблица 2), где для каждого вещества указаны значения p-value по всем распределениям и выбранный наилучший закон.
+
+Таким образом, таблица distribution_law показывает, какие распределения вероятнее всего описывают концентрации выбросов после удаления выбросов по критерию Граббса.
+
+``` {r Определение закона распределения}
+library(EnvStats)
+
+distributions_r <- c("Нормальное", "Гамма", "Экспоненциальное", "Вейбулла")
+distribution_law <- data.frame(
+  Выброс = character(),
+  Нормальное = numeric(),
+  Гамма = numeric(),
+  Экспоненциальное = numeric(),
+  Вейбулла = numeric(),
+  Лучшее_распределение = character(),
+  stringsAsFactors = FALSE
+)
+for (column in emission_columns){
+  results <- c()
+  x = emissions_data_clear[[column]]
+  mean = mean(x)
+  sd = sd(x)
+  norm_val <- ks.test(x = x,
+                      y = "pnorm",
+                      mean = mean,
+                      sd = sd)$p.value
+  g_val <- ks.test(x, "pgamma", 
+                     shape = (mean^2)/var(x), 
+                     rate = mean/var(x))$p.value
+  exp_val <- ks.test(x, "pexp", rate = (1 / mean))$p.value
+  fit <- eweibull(x, method = "mme")
+  weib_val <- ks.test(x, "pweibull", 
+                     shape = fit$parameters["shape"], 
+                     scale = fit$parameters["scale"])$p.value
+  results <- c(norm_val, g_val, exp_val, weib_val)
+  best_dist <- distributions_r[which.max(results)]
+  distribution_law <- rbind(distribution_law, data.frame(
+    Выброс = column,
+    Нормальное = results[1],
+    Гамма = results[2],
+    Экспоненциальное = results[3],
+    Вейбулла = results[4],
+    Лучшее_распределение = best_dist,
+    stringsAsFactors = FALSE
+    )
+    )
+}
+pander(distribution_law)
+```
+*Таблица 2 Оценка соответствия распределениям*
+
+## Графики с отображением эмпирических и теоретических распределений для сравниваемых законов
+
+Для каждого типа выбросов были построены эмпирические и теоретические функции распределения (см. Рисунок 1, Рисунок 2, Рисунок 3, Рисунок 4 и Рисунок 5).
+
+Красная линия — эмпирическая функция распределения (построена с использованием ecdf()), синяя, зелёная, оранжевая и фиолетовая линии — теоретические функции нормального, гамма-, экспоненциального и распределения Вейбулла соответственно.
+По оси X отложены значения концентрации выброса, по оси Y — вероятность F(x).
+
+Графики поддтверждают выводы о наиболее подходящих законах распределения, сделаные в прошлом разделе.
+
+``` {r Визуализация распределений, fig.height = 9, fig.width = 10, fig.align='center'}
+
+create_distribution_plots <- function(column_name, best_dist) {
+  theorical_distributions <- c("Теоретическое нормальное распределение",
+                  "Теоретическое Гамма распределение", 
+                  "Теоретическое экспоненциальное распределение",
+                  "Теоретическое распределение Вейбулла")
+  theorical_distributions[best_dist] = paste(theorical_distributions[best_dist], "- Лучшее")
+  x = emissions_data_clear[[column_name]]
+  mean = mean(x)
+  sd = sd(x)
+  var = var(x)
+  X_ecdf <- ecdf(x)
+  x_range <- seq(min(x), max(x), length.out = 3000)
+  norm_theor <- pnorm(q = x_range, mean = mean, sd  = sd)
+  gamma_theor <- pgamma(x_range, shape = (mean^2)/var, 
+                        rate = mean/var)
+  exp_theor <- pexp(x_range, rate = (1 / mean))
+  fit <- eweibull(x, method = "mme")
+  weib_theor <- pweibull(x_range, shape = fit$parameters["shape"],
+                         scale = fit$parameters["scale"])
+  plot(x = x_range, y = X_ecdf(x_range), 
+       type = "l", lwd = 2, col = "red",
+       xlab = "Концентрация выброса",
+       ylab = "Функция распределения",
+       main = paste("Сравнение эмпирического распределения концентрации",
+                    column_name, "\n с теоретическими распределениями"))
+  lines(x= x_range, y = norm_theor, lwd = 2, col = "blue")
+  lines(x_range, y = gamma_theor, col = "green", lwd = 2)
+  lines(x_range, y = exp_theor, col = "orange", lwd = 2)
+  lines(x_range, y = weib_theor, col = "purple", lwd = 2) 
+  legend("bottomright", 
+       legend = c("Эмпирическое распределение", theorical_distributions),
+       col = c("red", "blue", "green", "orange", "purple"),
+       lwd = 2,
+       cex = 1)
+}
+
+for (column in emission_columns){
+  create_distribution_plots(column, 
+                            which(distributions_r == distribution_law
+                                  [distribution_law$Выброс == column,
+                                    "Лучшее_распределение"]))
+}
+
+
+```
+
+## Графики с отображением эмпирических и теоретических плотностей распределения для сравниваемых законов
+
+Для каждого типа выбросов была рассчитана эмпирическая плотность распределения (функция density()), а также теоретические плотности вероятности для четырёх предполагаемых законов распределения: нормального, гамма-, экспоненциального и Вейбулла.
+
+На графиках (см. Рисунок 6, Рисунок 7, Рисунок 8, Рисунок 9 и Рисунок 10) показано сравнение эмпирической и теоретических плотностей распределений концентрации загрязняющих веществ.
+
+Красная линия соответствует эмпирической плотности распределения, рассчитанной на основе сглаживания данных методом ядерной оценки. Использовалось Гауссово ядро (kernel = "gaussian"), ширина окна сглаживания была рассчитана по правилу Сильвермана (bw = "nrd0").
+
+Синим цветом показано нормальное распределение, зелёным — гамма-распределение, оранжевым — экспоненциальное, фиолетовым — распределение Вейбулла.
+По оси X отложены значения концентрации выброса, по оси Y — плотность вероятности f(x).
+
+Сравнение кривых позволяет визуально оценить, какой теоретический закон наиболее точно описывает форму эмпирического распределения.
+Совпадение форм кривых свидетельствует о хорошем соответствии теоретической модели фактическим данным, что подтверждает результаты критерия Колмогорова–Смирнова из таблицы distribution_law.
+
+
+``` {r Визуализация плотности распределений, fig.height = 9, fig.width = 10, fig.align='center'}
+
+create_distribution_density_plots <- function(column_name, best_dist) {
+  theorical_distributions <- c("Нормальное распределение",
+                  "Гамма распределение", 
+                  "Экспоненциальное распределение",
+                  "Распределение Вейбулла")
+  theorical_distributions[best_dist] = paste(theorical_distributions[best_dist], "- Лучшее")
+  x = emissions_data_clear[[column_name]]
+  mean = mean(x)
+  sd = sd(x)
+  var = var(x)
+  x_range <- seq(min(x), max(x), length.out = 3000)
+  f_emp <- density(x = x, bw = "nrd0", kernel = "gaussian") 
+  f_norm <- dnorm(x = x_range, mean = mean, sd = sd) 
+  f_gamma <- dgamma(x_range, shape = (mean^2)/var, rate = mean/var) 
+  f_exp <- dexp(x_range, rate = (1 / mean)) 
+  fit <- eweibull(x, method = "mme") 
+  f_weib <- dweibull(x_range, shape = fit$parameters["shape"], 
+                     scale = fit$parameters["scale"]) 
+  y_max <- max(c(f_emp$y, f_norm, f_gamma, f_exp, f_weib))
+  plot(f_emp, lwd = 2, ylab = "Плотность распределения", 
+       type = "l", col = "red", xlab = "Концентрация выброса", 
+       main = paste("Сравнение эмпирической плотности распределения концентрации",
+                    column_name, "\n с теоретическими плотностями распределения"),
+        ylim = c(0, y_max * 1.1))
+  lines(x= x_range, y = f_norm, lwd = 2, col = "blue") 
+  lines(x= x_range, y = f_gamma, col = "green", lwd = 2) 
+  lines(x= x_range, y = f_exp, col = "orange", lwd = 2)
+  lines(x= x_range, y = f_weib, col = "purple", lwd = 2) 
+  legend("topright", legend = c("Эмпирическое распределение",
+                                   theorical_distributions),
+         col = c("red", "blue", "green", "orange", "purple"), lwd = 2, cex = 1)
+} 
+for (column in emission_columns){ 
+  create_distribution_density_plots(column, 
+                                    which(distributions_r == distribution_law
+                                          [distribution_law$Выброс == column,
+                                            "Лучшее_распределение"])
+                                    ) 
+  }
+
+
+```
+
+## Гистограммы распределений
+
+Для каждого вида выбросов построена гистограмма распределения наблюдаемых значений (см. Рисунок 11, Рисунок 12, Рисунок 13, Рисунок 14 и Рисунок 15).
+На гистограмме по оси X отложена концентрация выброса, по оси Y — относительная частота.
+
+``` {r Гистограммы распределений, fig.height = 9, fig.width = 10, fig.align='center'}
+
+create_distribution_hists <- function(column_name) {
+  x = emissions_data_clear[[column_name]]
+  hist(x, freq = FALSE, xlab = "Концентрация выброса",
+       ylab = "Относительная частота", 
+       main = paste(column_name, "- гистограмма частностей"))
+} 
+for (column in emission_columns){ 
+  create_distribution_hists(column) 
+  }
+
+
+```
+
+## Оценка вероятности суточного штрафа
+
+Была оценена вероятность суточного штрафа для каждого вида вредных веществ, при
+постоянном гипотетическом условии наиболее неблагоприятного ветра. Наиболее неблагоприятное направление ветра - Юго-Восток. Оценка эффективности - 0.9.
+Результаты сведены в таблицу fine_possibility (см. Таблица 3).
+
+```{r Вероятность суточного штрафа}
+emissions_in_village <- emissions_data_clear[-1] * 0.9
+names(emissions_in_village)[names(emissions_in_village) == "Угарный.газ"] <- "Угарный газ"
+fine_possibility <- data.frame()
+for (column_ in names(emissions_in_village)){
+  x = emissions_in_village[[column_]]
+  X_ecdf <- ecdf(x)
+  possibility <- 1 - X_ecdf(fine_and_cost$ПДК[which(fine_and_cost$Вещество == column_)])
+  new_raw <- data.frame("Вещество" = column_,
+                        "Вероятность_суточного_штрафа" = possibility)
+  fine_possibility <- rbind(fine_possibility, new_raw)
+}
+
+pander(fine_possibility)
+```
+
+*Таблица 3 Вероятность суточного штрафа при условии наиболее неблагоприятного ветра*
+
+## Совокупный штраф при наиболее неблагоприятном ветре
+
+Были рассчитаны совокупные штрафы за 5 лет при юго-восточном ветре для каждого вида выброса. Результаты сведены в таблицу fine_for_5_years (см. Таблица 4).
+
+ 
+```{r Совокупный штраф}
+
+fine_for_5_years <- data.frame()
+for (column_ in names(emissions_in_village)){
+  x = emissions_in_village[[column_]]
+  all_fine <- fine_possibility$Вероятность_суточного_штрафа[
+    fine_possibility$Вещество == column_] * 365 * 5 *
+    fine_and_cost$`Штраф,.тыс.руб`[fine_and_cost$Вещество == column_]
+  new_raw <- data.frame("Вещество" = column_,
+                        "Совокупный_штраф,тыс.руб." = all_fine)
+  fine_for_5_years <- rbind(fine_for_5_years, new_raw)
+}
+pander(fine_for_5_years)
+```
+
+*Таблица 4 Совокупный штраф при условии наиболее неблагоприятного ветра*
+
+## Отсеивание
+
+Были рассчитаны расходы за 5 лет на установку и поддержку работы очистного оборудования для каждго типа выброса (см. Таблица 5). Сравнив сумму затрат с суммой штрафа (см. Таблица 4), было выявлено что у бромметана даже при самом худшем сценарии совокупный штраф меньше капитальных затрат. Соответсвенно уже можно сделать вывод, что для бромметана лучшей стратегией будет не устанавливать очистных сооружений. Так как для него стратегия уже выбрана, далее данные рассматриваются без этого вида выброса.
+
+```{r Расчёт издержек}
+all_costs <- data.frame()
+for (i in 1:nrow(fine_and_cost)){
+  my_raw = fine_and_cost[i,]
+  cost_for_5_years = my_raw$`Стоимость.системы,.тыс.руб.` + 
+    my_raw$`Стоимость.обслуживания,.тыс.руб.` * 5
+  new_row <- data.frame("Вещество" = my_raw$Вещество,
+                        "Совокупные_затраты,тыс.руб." = cost_for_5_years)
+  all_costs <- rbind(all_costs, new_row)
+}
+
+pander(all_costs)
+
+```
+
+*Таблица 5 Расходы за 5 лет на установку и поддержку работы очистного оборудования для каждго типа выброса*
+
+```{r Отсеивание}
+for (column_ in names(emissions_in_village)){
+  if(fine_for_5_years$Совокупный_штраф.тыс.руб.[
+    fine_for_5_years$Вещество == column_] <= 
+    all_costs$Совокупные_затраты.тыс.руб.[
+    fine_for_5_years$Вещество == column_]){
+    print(column_)
+  }
+}
+remaining_emissions <- emissions_data_clear[
+  c(-1,-which(names(emissions_data_clear) == "Бромметан"))]
+```
+
+## Полная вероятность получения штрафа
+
+По формуле полной вероятности была рассчитана вероятность суточного штрафа при условии разной интенсивности разных направлений ветров (см. Таблица 6)
+
+```{r Полная вероятность получения штрафа}
+names(remaining_emissions)[names(remaining_emissions) == "Угарный.газ"] <- "Угарный газ"
+total_fine_probabilities <- data.frame()
+names(wind_rose)[1] = "Направление_ветра"
+probability_of_transfer <- data.frame(
+  Направление_ветра = wind_rose$Направление_ветра,
+  Вероятность_переноса = c(0, 0.25, 0.5, 0.9, 0.75, 0.4, 0.1, 0)
+)
+for (column_ in names(remaining_emissions)){
+  x = remaining_emissions[[column_]]
+  total_probability <- 0
+  for (i in 1:nrow(wind_rose)){
+    transfer_quantity <- probability_of_transfer[
+      probability_of_transfer$Направление_ветра == wind_rose$Направление_ветра[i],
+      "Вероятность_переноса"]
+    x_in_village <- x * transfer_quantity
+    X_ecdf <- ecdf(x_in_village)
+    possibility <- 1 - X_ecdf(fine_and_cost$ПДК[which(fine_and_cost$Вещество == column_)])
+    total_probability <- total_probability + possibility *
+      (wind_rose$Дней_в_году[i]/365)
+  }
+  new_raw <- data.frame("Вещество" = column_,
+                        "Полная_вероятность_получения_штрафа" = total_probability)
+  total_fine_probabilities <- rbind(total_fine_probabilities, new_raw)
+}
+
+pander(total_fine_probabilities)
+
+```
+
+*Таблица 6 Вероятность суточного штрафа при условии разной интенсивности разных направлений ветров*
+
+## Совокупный штраф по полной вероятности
+
+Были рассчитаны совокупные штрафы за 5 лет при разной интенсивности разных направлений ветров для каждого вида выброса (кроме бромметана для которого ранее уже было принято решение не устанавливать очистное сооружение). Результаты сведены в таблицу full_fine_for_5_years (см. Таблица 7).
+
+
+```{r Совокупный штраф по полной вероятности}
+full_fine_for_5_years <- data.frame()
+for (column_ in names(remaining_emissions)){
+  x = remaining_emissions[[column_]]
+  full_fine <- total_fine_probabilities$Полная_вероятность_получения_штрафа[
+    total_fine_probabilities$Вещество == column_] * 365 * 5 *
+    fine_and_cost$`Штраф,.тыс.руб`[fine_and_cost$Вещество == column_]
+  new_raw <- data.frame("Вещество" = column_,
+                        "Совокупный_штраф,тыс.руб." = full_fine)
+  full_fine_for_5_years <- rbind(full_fine_for_5_years, new_raw)
+}
+
+pander(full_fine_for_5_years)
+
+```
+
+*Таблица 7 Совокупные штрафы за 5 лет при разной интенсивности разных направлений ветров*
+
+## Сопоставить капитальных затрат и совокупного вероятностного штрафа
+
+По рассчитанным ранее данным было проведено сравнение капитальных затрат с совокупным вероятностным штрафом и указана наиболее выгодная стратегия исходя из этого сравнения (см. Таблица 8). Если совокупный штраф меньше затрат — экономически целесообразно "Получать штрафы", иначе — "Установить очистное оборудования".
+
+```{r Срвнение штрафа с затратами}
+remain_all_costs <- all_costs[-which(all_costs$Вещество == "Бромметан"),]
+strategy <- data.frame()
+for (i in 1:nrow(full_fine_for_5_years)){
+  fine = full_fine_for_5_years[i,]
+  cost = remain_all_costs[i,]
+  new_row <- data.frame("Вещество" = fine$Вещество,
+                        "Совокупный_штраф,тыс.руб." = 
+                          fine$Совокупный_штраф.тыс.руб.,
+                        "Совокупные_затраты,тыс.руб." = 
+                          cost$Совокупные_затраты.тыс.руб.,
+                        Стратегия = ifelse(fine$Совокупный_штраф.тыс.руб. <
+                                             cost$Совокупные_затраты.тыс.руб.,
+                                           "Получать штрафы", 
+                                           "Установить очистное оборудования")
+                        )
+
+  strategy <- rbind(strategy, new_row)
+}
+
+pander(strategy)
+
+```
+
+*Таблица 8 Сравнение капитальных затрат с совокупным вероятностным штрафом*
+
+\newpage
+
+# Вывод
+
+В результате анализа были рассчитаны:
+
+- вероятность превышения предельно допустимой концентрации (ПДК) для каждого вещества;
+
+- совокупный штраф за 5 лет эксплуатации при отсутствии модернизации оборудования;
+
+- совокупные затраты на установку и обслуживание очистных систем.
+
+Сравнение совокупных штрафов и затрат позволило определить оптимальную стратегию для каждого вещества.
+
+Лишь для хлора установка очистного оборудования экономически оправдана, так как ожидаемые штрафы за 5 лет значительно превышают совокупные капитальные и эксплуатационные расходы.
+
+Для других веществ (Аммиак, Бромметан, Угарный газ, Диоксин), экономически выгоднее не устанавливать оборудование, так как вероятность превышения ПДК низкая, а ожидаемые штрафы относительно малы.
+
+Таким образом, рациональная стратегия — комбинированный подход: установить очистные системы для хлора и продолжать оплату штрафов для остальных веществ.
+
+\newpage
+
+# Список литературы
+
+1.	Кабаков Р. И. «R в действии. Анализ и визуализация данных в программе R» – М.: ДМК Пресс, 2014. – 588 с.
+2.	Смирнов Д.С. «Описательная статистика» - 2023-09-25
+3.	Смирнов Д.С. «Матрицы и Датафреймы» - 2025-02-22

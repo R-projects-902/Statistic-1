@@ -1,0 +1,376 @@
+---
+output:
+  word_document:
+    toc: true
+    df_print: paged
+    reference_docx: "Шаблон.docx"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(pander)
+```
+
+\newpage
+
+# Цель, проблема и задачи исследования
+
+**Цель работы:** построить статистическую модель, позволяющую выявить и количественно оценить влияние социально-экономических факторов на интегральную оценку субъективного счастья респондентов, а также спрогнозировать его значения при отсутствии исходных данных.
+
+**Проблема:** несмотря на наличие большого объёма данных о социально-экономических и индивидуальных характеристиках респондентов, неизвестно, какие именно факторы оказывают ключевое влияние на ощущаемое счастье, насколько эти зависимости устойчивы, и возможно ли достоверно прогнозировать уровень счастья в случаях, когда соответствующее значение отсутствует в данных.
+
+Для достижения поставленной цели необходимо выполнить следующие **задачи:**
+
+1. Определить какие из признаков состояния наиболее сильно связаны с
+интегральной оценкой счастья (благополучия) респондента.
+2. Определить как влияют признаки причины на наиболее важные
+признаки состояния.
+3. Пользуясь найденными закономерностями спрогнозировать балл
+ощущаемого счастья респондентов у которых интегральная
+характеристика незаполненная.
+
+\newpage
+
+# Ход выполнения работы
+
+## Определение какие из признаков состояния наиболее сильно связаны с интегральной оценкой счастья (благополучия) респондента
+
+На основе построенных матриц корреляций, рассчитанных методами Пирсона и Спирмена, было выявлено, что интегральная оценка счастья респондентов связана с ограниченным набором признаков состояния. Наиболее выраженные связи были обнаружены между уровнем счастья и такими переменными, как:
+
+- риск безработицы,
+
+- социальная поддержка,
+
+- кредитный оптимизм,
+
+- индекс семьи,
+
+- ощущение технологического прогресса.
+
+Зависимости имели неожиданное направление. При этом оба метода (Пирсона и Спирмена) дали согласующиеся результаты, что повышает надёжность выявленных закономерностей.
+
+```{r загрузка варианта}
+library(openxlsx)
+
+setwd("C:/Users/rifa1/Documents/Статистические исследования/Лабораторная 4")
+survey_results <-
+  read.xlsx("Вариант135_Б23-902_Чоудхури.xlsx", sheet = 1)
+```
+
+```{r задание 1, fig.height = 15, fig.width = 15, fig.align='center'}
+library(psych)
+original_names <- names(survey_results)
+names(survey_results) <- c("Respondent", "Annual\nIncome_K_$",
+                           "Alcohol\nConsumption_L", "Family\nSize",
+                           "Education\nYears", "Food\nExpense_%",
+                           "Gini\nCoefficient", "Environment\nCost_M_$",
+                           "Wireless\nCoverage_%", 
+                           "Viral&Respiratory\nDeaths_K",
+                           "Price\nVolatility",
+                           "Wellbeing\nScore", "Social\nSupport",
+                           "Healthy\nLife\nExpectancy", "Freedom\nChoice",
+                           "Generosity\nIndex", "Corruption\nPerception",
+                           "Unemployment\nRisk", "Credit\nOptimism",
+                           "Social\nConflict\nFear", "Family\nIndex",
+                           "Food\nSecurity\nIndex", "Tech\nProgress\nFeeling",
+                           "Income\nInequality\nFeeling", "Perceived\nHappiness")
+
+cor.plot(cor(survey_results[12:25], method = "spearman", 
+             use = "pairwise.complete.obs"), cex = 1,
+         stars = T, pval = 
+           corr.test((survey_results[12:25]), 
+                     method = "spearman", 
+                     use = "pairwise.complete.obs")$p,
+         main = "Рисунок 1 Корреляция признаков состояния с
+интегральной оценкой счастья (благополучия) респондента оценённая методом Спирмена")
+
+cor.plot(cor(survey_results[12:25], method = "pearson", 
+             use = "pairwise.complete.obs"), cex = 1,
+         stars = T, pval = 
+           corr.test((survey_results[12:25]), 
+                     method = "pearson", 
+                     use = "pairwise.complete.obs")$p,
+         main = "Рисунок 2 Корреляция признаков состояния с
+интегральной оценкой счастья (благополучия) респондента оценённая методом Пирсона")
+
+
+```
+  
+\newpage
+
+## Определение как влияют признаки причины на наиболее важные признаки состояния
+
+Для анализа корреляций между признаками причины и наиболее важными признаками состояния были построены матрицы корреляций, рассчитанные методами Спирмена (см. Рисунок 3) и Пирсона (см. Рисунок 4). В качестве признаков состояния были использованы те показатели, которые на предыдущем этапе продемонстрировали статистически значимую связь с интегральным индексом счастья: оценка риска безработицы, социальная поддержка, кредитный оптимизм, индекс семьи и чувство технологического прогресса.
+
+Анализ графиков показывает, что такие общественные признаки причины, как издержки сообщества на охрану окружающей среды, охват беспроводной связи и волатильность потребительских цен, имеют выраженную положительную связь с кредитным оптимизмом и ощущением технологического прогресса. Эти же факторы демонстрируют умеренную, но заметную положительную связь с социальной поддержкой и индексом семьи.
+
+В то же время коэффициент Джини и количество смертей от вирусных и респираторных заболеваний показывают отрицательную зависимость с большинством выбранных признаков состояния, что отражает негативное влияние неравенства и низкой эпидемиологической безопасности на субъективное благополучие.
+
+Индивидуальные признаки причины также вносят существенный вклад. Среднегодовой доход и количество лет образования положительно связаны с социальной поддержкой и индексом семьи, указывая на то, что более обеспеченные и более образованные респонденты ощущают большую устойчивость и поддержку. Напротив, доля расходов на продовольствие и объем потребляемого алкоголя отрицательно коррелируют с социальной поддержкой и индексом семьи, что может отражать финансовую нагрузку или неблагоприятные модели потребления.
+
+Иные связи выявлены для оценки риска безработицы: с ней положительно коррелируют доля расходов на продовольствие и объем потребленного алкоголя (коэффициенты около 0.95–0.98), тогда как среднегодовой доход и уровень образования демонстрируют отрицательную связь с этим показателем. Для остальных признаков причины статистически значимых зависимостей обнаружено не было.
+  
+```{r задание 2, fig.height = 15, fig.width = 15, fig.align='center'}
+
+cor.plot(cor(survey_results[c(2:11, 13, 18, 19, 21, 23)], method = "spearman", 
+             use = "pairwise.complete.obs"), cex = 1,
+         stars = T, pval = 
+           corr.test((survey_results[c(2:11, 13, 18, 19, 21, 23)]), 
+                     method = "spearman", 
+                     use = "pairwise.complete.obs")$p,
+         main = "Рисунок 3 Корреляция признаков причины с признаками состояния оценённая методом Спирмена")
+
+cor.plot(cor(survey_results[c(2:11, 13, 18, 19, 21, 23)], method = "pearson", 
+             use = "pairwise.complete.obs"), cex = 1,
+         stars = T, pval = 
+           corr.test((survey_results[c(2:11, 13, 18, 19, 21, 23)]), 
+                     method = "pearson", 
+                   use = "pairwise.complete.obs")$p,
+         main = "Рисунок 4 Корреляция признаков причины с признаками состояния оценённая методом Пирсона")
+
+
+```
+
+\newpage
+
+## Прогноз балла ощущаемого счастья респондентов у которых интегральная характеристика незаполненная  
+
+Данные были случайным образом разделены на две части: обучающую выборку для построения модели и тестовую — для её последующей проверки.
+
+Для прогнозирования интегральной оценки счастья была построена линейная модель по формуле вида:
+целевая переменная ~ значимые признаки состояния. Также были построены модели для прогнозирования этих признаков состоянния. Все модели были обучены на обучающей выборке. Результаты функции summary() позволили оценить значимость регрессоров и вклад каждого признака в результат.
+
+Модель демонстрирует высокую объясняющую способность (R² = 0.8496605 и adjusted R² = 0.8495602) и низкую ошибку предсказания (MAE = 0.34, MAPE = 6.835).
+
+Анализ остатков подтверждает адекватность модели: распределение близко к нормальному (см. Рисунок 5), переобучение не велико (см. Рисунок 6).
+
+После успешного обучения и валидации модели были спрогнозированы значения интегральной оценки счастья для респондентов, у которых показатель был пропущен. Для этого использовалась функция predict(), применённая к подмножеству данных с отсутствующим целевым признаком.
+
+Полученные прогнозы были добавлены в набор данных, что позволило восстановить полный массив информации по уровню субъективного благополучия.   
+    
+```{r задание 3, fig.height = 15, fig.width = 15, fig.align='center'}
+
+names(survey_results) <- original_names
+
+data_with_happiness <- survey_results[!is.na(survey_results$Ощущаемое_счастье), ]
+data_missing_happiness <- survey_results[is.na(survey_results$Ощущаемое_счастье), ]
+
+formula_for_social_support <- 
+  formula(`Оценка.социальной.поддержки` ~ 
+            `Среднегодовой.доход,.тыс..$` + `Объем.потребленного.алкоголя.в.год,.л.` +
+            `Количество.членов.семьи` + `Количество.лет.образования` +
+            `Доля.от.дохода.семьи.которая.тратится.на.продовольствие,.%` +
+            `Коэффициент.Джини.сообщества` +
+            `Издержки.сообщества.на.окружающую.среду,.млн..$` + 
+            `Охват.беспроводной.связи.в.сообществе,.%` + 
+            `Количество.смертей.от.вирусных.и.респираторных.заболеваний.в.сообществе,.тыс..человек` + 
+            `Волатильность.потребительских.цен.в.сообществе`)
+
+formula_for_unemployment <- 
+  formula(`Оценка.риска.безработицы` ~
+            `Среднегодовой.доход,.тыс..$` + `Объем.потребленного.алкоголя.в.год,.л.` +
+            `Количество.лет.образования` + `Доля.от.дохода.семьи.которая.тратится.на.продовольствие,.%`)
+
+formula_for_credit <- 
+  formula(`Индекс.кредитного.оптимизма` ~ 
+            `Количество.членов.семьи` + `Коэффициент.Джини.сообщества` +
+            `Издержки.сообщества.на.окружающую.среду,.млн..$` + 
+            `Охват.беспроводной.связи.в.сообществе,.%` + 
+            `Количество.смертей.от.вирусных.и.респираторных.заболеваний.в.сообществе,.тыс..человек` + 
+            `Волатильность.потребительских.цен.в.сообществе`)
+
+formula_for_progress <- 
+  formula(`Чувство.технологического.прогресса` ~ 
+            `Коэффициент.Джини.сообщества` +
+            `Издержки.сообщества.на.окружающую.среду,.млн..$` + 
+            `Охват.беспроводной.связи.в.сообществе,.%` + 
+            `Количество.смертей.от.вирусных.и.респираторных.заболеваний.в.сообществе,.тыс..человек` + 
+            `Волатильность.потребительских.цен.в.сообществе`)
+
+formula_for_family <- 
+  formula(`Индекс.семьи` ~ 
+            `Среднегодовой.доход,.тыс..$` + `Объем.потребленного.алкоголя.в.год,.л.` +
+            `Количество.лет.образования` +
+            `Доля.от.дохода.семьи.которая.тратится.на.продовольствие,.%` +
+            `Коэффициент.Джини.сообщества` +
+            `Издержки.сообщества.на.окружающую.среду,.млн..$` + 
+            `Охват.беспроводной.связи.в.сообществе,.%` + 
+            `Количество.смертей.от.вирусных.и.респираторных.заболеваний.в.сообществе,.тыс..человек` + 
+            `Волатильность.потребительских.цен.в.сообществе`)
+
+
+formula_for_happiness <- 
+  formula(Ощущаемое_счастье ~ 
+            `Оценка.риска.безработицы` + `Оценка.социальной.поддержки` + 
+            `Индекс.кредитного.оптимизма` +
+            `Чувство.технологического.прогресса` + `Индекс.семьи`)
+
+
+set.seed(200)
+
+test_ind <- sample.int(n = nrow(data_with_happiness), size = 7500)
+learning_ind <- setdiff(1:nrow(data_with_happiness), test_ind)
+
+TestSample <- data_with_happiness[test_ind, ]
+LearningSample <- data_with_happiness[learning_ind, ]
+
+model_for_social_support <- lm(formula = formula_for_social_support, data = LearningSample)
+summary(model_for_social_support)
+
+model_for_unemployment <- lm(formula = formula_for_unemployment, data = LearningSample)
+summary(model_for_unemployment)
+
+model_for_credit <- lm(formula = formula_for_credit, data = LearningSample)
+summary(model_for_credit)
+
+model_for_progress <- lm(formula = formula_for_progress, data = LearningSample)
+summary(model_for_progress)
+
+model_for_family <- lm(formula = formula_for_family, data = LearningSample)
+summary(model_for_family)
+
+
+test_predictions_social_support <- predict(model_for_social_support, newdata = TestSample)
+
+test_predictions_unemployment <- predict(model_for_unemployment, newdata = TestSample)
+
+test_predictions_credit <- predict(model_for_credit, newdata = TestSample)
+
+test_predictions_progress <- predict(model_for_progress, newdata = TestSample)
+
+test_predictions_family <- predict(model_for_family, newdata = TestSample)
+
+library(yardstick)
+
+rsq_trad_vec(truth = TestSample$Оценка.социальной.поддержки, 
+             estimate = test_predictions_social_support)
+
+rsq_trad_vec(truth = TestSample$Оценка.риска.безработицы, 
+             estimate = test_predictions_unemployment)
+
+rsq_trad_vec(truth = TestSample$Индекс.кредитного.оптимизма, 
+             estimate = test_predictions_credit)
+
+rsq_trad_vec(truth = TestSample$Чувство.технологического.прогресса, 
+             estimate = test_predictions_progress)
+
+rsq_trad_vec(truth = TestSample$Индекс.семьи, 
+             estimate = test_predictions_family)
+
+model_for_happiness <- lm(formula = formula_for_happiness, data = LearningSample)
+summary(model_for_happiness)
+
+survey_predict_results <- data.frame(Оценка.социальной.поддержки = test_predictions_social_support,
+                                     Оценка.риска.безработицы = test_predictions_unemployment,
+                                     Индекс.кредитного.оптимизма = test_predictions_credit,
+                                     Чувство.технологического.прогресса = test_predictions_progress,
+                                     Индекс.семьи = test_predictions_family)
+
+test_predictions_happiness <- predict(model_for_happiness, newdata = survey_predict_results)
+
+R2 <- rsq_trad_vec(truth = TestSample$Ощущаемое_счастье, 
+             estimate = test_predictions_happiness)
+
+R2
+
+adjusted_R2 <- 1 - ((1-R2)*(nrow(TestSample)-1)/(nrow(TestSample)-5-1))
+
+adjusted_R2
+
+valTable <- data.frame(True = TestSample$Ощущаемое_счастье, 
+                       Predict = test_predictions_happiness)
+
+
+pander(mae(data = valTable, truth = True, estimate = Predict))
+
+mae_vec(truth = valTable$True, estimate = valTable$Predict)
+
+pander(mape(data = valTable, truth = True, estimate = Predict)) 
+  
+NL <- nrow(LearningSample)
+NT <- nrow(TestSample)
+
+Residuals <- data.frame(ind = c(learning_ind, test_ind),
+                        res = c(model_for_happiness$residuals,
+                                valTable$True - valTable$Predict),
+                        labels = c(rep("L", NL), rep("T", NT)),
+                        stringsAsFactors = TRUE)
+
+
+
+library(ggplot2)
+
+Residuals <- Residuals[order(Residuals$ind), ]
+
+ggplot(Residuals) + geom_density(aes(x = res),
+                                 fill = "orange", alpha = 0.5) +
+  labs(title = "Рисунок 5 Общее распределение остатков",
+       subtitle = "Проверка нормальности",
+       x = "Остаток", y = "Плотность") +
+  theme_classic() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 18, face = "bold"),
+    plot.subtitle = element_text(hjust = 0.5, size = 14),
+    axis.title = element_text(size = 12),
+    axis.text = element_text(size = 10)
+  )
+
+ggplot(Residuals) + geom_density(aes(x = res, fill = labels), alpha = 0.5) +
+  labs(title = "Рисунок 6 Сравнение остатков по выборкам",
+       subtitle = "Проверка на переобучение",
+       x = "Остаток", y = "Плотность",
+       fill = "Выборка") +
+  theme_classic() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 18, face = "bold"),
+    plot.subtitle = element_text(hjust = 0.5, size = 14),
+    axis.title = element_text(size = 12),
+    axis.text = element_text(size = 10)
+  )
+
+data_missing_happiness$Оценка.риска.безработицы = predict(model_for_unemployment, 
+                                                          newdata = data_missing_happiness)
+data_missing_happiness$Оценка.социальной.поддержки = predict(model_for_social_support, 
+                                                          newdata = data_missing_happiness)
+data_missing_happiness$Индекс.кредитного.оптимизма = predict(model_for_credit, 
+                                                          newdata = data_missing_happiness)
+data_missing_happiness$Чувство.технологического.прогресса = predict(model_for_progress, 
+                                                          newdata = data_missing_happiness)
+data_missing_happiness$Индекс.семьи = predict(model_for_family, 
+                                                          newdata = data_missing_happiness)
+
+data_missing_happiness$Ощущаемое_счастье <- predict(model_for_happiness, 
+                           newdata = data_missing_happiness)
+
+
+
+write.xlsx(data_missing_happiness, file = "Прогноз счастья.xlsx", sheetName = "Прогноз", 
+           colNames = TRUE, rowNames = FALSE, overwrite = TRUE)
+
+```
+
+\newpage
+
+# Вывод
+
+В ходе лабораторной работы была построена полноценная система анализа данных:
+
+1. Выявлены ключевые признаки состояния, наиболее связанные с уровнем счастья.
+
+2. Определено влияние признаков причины на эти состояния.
+
+3. Построена линейная модель удовлетворяющая требованию Adjusted R² > 0.6.
+
+4. Проверено качество модели на тестовой выборке (MAE, MAPE, R²).
+
+5. Выполнено прогнозирование пропущенных значений уровня счастья.
+
+Полученная модель является статистически значимой, адекватной и пригодной для прогнозирования в рамках поставленной задачи.
+
+\newpage
+
+# Список литературы
+
+1.	Кабаков Р. И. «R в действии. Анализ и визуализация данных в программе R» – М.: ДМК Пресс, 2014. – 588 с.
+2.	Смирнов Д.С. «Описательная статистика» - 2023-09-25
+3.	Смирнов Д.С. «Матрицы и Датафреймы» - 2025-02-22
